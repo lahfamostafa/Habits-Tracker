@@ -4,9 +4,12 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\HabitRequest;
 use App\Models\habit;
+use App\Models\Habit as ModelsHabit;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+
+use function Symfony\Component\Clock\now;
 
 class HabitController extends Controller
 {
@@ -32,9 +35,27 @@ class HabitController extends Controller
     /**
      * Show the form for creating a new resource.
      */
-    public function create()
+    public function stats($id)
     {
-        //
+        $habit = Habit::where('id',$id)->where('user_id',Auth::id())->firstOrFail();
+        $logs = $habit->logs()->orderBy('date','desc')->get();
+        $totalLogs = $logs->count();
+
+        $streak = 0;
+        $today = now()->format('Y-m-d');
+
+        foreach ($logs as $log) {
+            if($log->date == $today){
+                $streak++;
+                $today = date('Y-m-d', strtotime($today.' -1 day'));
+            }else break;
+        }
+
+        return response()->json([
+            'habit_id' => $habit->id,
+            'total_logs' => $totalLogs,
+            'streak' => $streak
+        ]);
     }
 
     /**
@@ -63,15 +84,29 @@ class HabitController extends Controller
     /**
      * Display the specified resource.
      */
-    public function show(habit $habit)
+    public function overview()
     {
-        //
+        $habits = Habit::where('user_id',auth()->id())->withCount('logs')->get();
+
+        $totalHabits = $habits->count();
+        $totalLogs = $habits->sum('logs_count');
+
+        return response()->json([
+            'total_habits' => $totalHabits,
+            'total_logs' => $totalLogs,
+            'habits' => $habits
+        ]);
     }
 
     /**
      * Show the form for editing the specified resource.
      */
     public function edit(habit $habit)
+    {
+        //
+    }
+    
+    public function show(habit $habit)
     {
         //
     }
